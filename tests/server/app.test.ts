@@ -344,6 +344,14 @@ describe('browser-facing protections (D16)', () => {
     expect(repo.getRequest(held.request_id)?.status).toBe('PAID');
   });
 
+  it('refuses the POST a browser sends when a link with a ping attribute is clicked on another site', async () => {
+    const { app, repo } = setup();
+    const held = (await (await postJson(app, '/api/requests', microscope)).json()) as ApiRequest;
+    const ping = await app.request(`/requests/${held.request_id}/approve`, { method: 'POST', headers: { 'Content-Type': 'text/ping', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' }, body: 'PING' });
+    expect(ping.status).toBe(403);
+    expect(repo.getRequest(held.request_id)?.status).toBe('HELD');
+  });
+
   it('takes agent requests as application/json only, so a cross-site text/plain post cannot create one', async () => {
     const { app, published } = setup();
     const plain = await app.request('/api/requests', { method: 'POST', headers: { 'Content-Type': 'text/plain', origin: 'https://evil.example' }, body: JSON.stringify(notebook) });
